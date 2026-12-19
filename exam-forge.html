@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>ExamForge – Exam Paper Generator</title>
+<meta name="claude:search" content="ExamForge is a study tool where you upload or paste notes, textbooks or past papers. It analyses them, splits them into topics, and generates professional exam papers, either full-syllabus or topic-wise, with marking scheme and answer key. Clean exam-paper look, similar to a question paper generator or quiz maker.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root{--bg:#f7f6f2;--card:#fff;--tx:#1d1d1b;--mu:#6b6a64;--ac:#1f4e79;--acx:#fff;--bd:#dcdad2;--ok:#2d7a4f;--er:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16181b;--card:#1f2226;--tx:#ececea;--mu:#9a9a94;--ac:#7fb2e5;--acx:#0d1a27;--bd:#33373d;--ok:#6fcf97;--er:#f2958f}}
+:root[data-theme="dark"]{--bg:#16181b;--card:#1f2226;--tx:#ececea;--mu:#9a9a94;--ac:#7fb2e5;--acx:#0d1a27;--bd:#33373d;--ok:#6fcf97;--er:#f2958f}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:860px;margin:0 auto;padding:20px 16px 60px}
+h1{font:700 26px Georgia,serif;margin:0}h2{font:600 17px system-ui;margin:0 0 10px}
+.sub{color:var(--mu);margin:2px 0 18px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:14px}
+textarea,input,select{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px}
+textarea{min-height:90px;resize:vertical}
+button{font:inherit;cursor:pointer;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:8px;padding:8px 14px}
+button.p{background:var(--ac);color:var(--acx);border-color:var(--ac);font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+.drop{border:2px dashed var(--bd);border-radius:10px;padding:18px;text-align:center;color:var(--mu)}
+.drop.on{border-color:var(--ac);color:var(--ac)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1 1 140px}
+.chip{display:inline-flex;gap:6px;align-items:center;background:var(--bg);border:1px solid var(--bd);border-radius:99px;padding:3px 10px;margin:3px 4px 3px 0;font-size:13px}
+.chip b{cursor:pointer;color:var(--er)}
+.topic{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--bd)}
+.topic:first-of-type{border-top:0}.topic input{width:auto;margin-top:5px}
+.topic small{color:var(--mu);display:block}
+.msg{color:var(--mu);font-size:14px}.err{color:var(--er)}
+.paper{background:#fff;color:#111;border:1px solid #ccc;border-radius:4px;padding:28px 30px;font:15px/1.6 Georgia,"Times New Roman",serif}
+.paper h3{text-align:center;margin:0;font-size:21px;text-transform:uppercase;letter-spacing:.5px}
+.paper .meta{display:flex;justify-content:space-between;border-top:2px solid #111;border-bottom:2px solid #111;padding:6px 0;margin:12px 0;font-weight:bold;flex-wrap:wrap;gap:6px}
+.paper .ins{font-style:italic;font-size:14px}.paper h4{margin:20px 0 4px;border-bottom:1px solid #111;display:flex;justify-content:space-between}
+.paper .q{display:flex;gap:8px;margin:10px 0}.paper .q .n{min-width:28px}.paper .q .m{margin-left:auto;white-space:nowrap;font-weight:bold}
+.paper ol{margin:4px 0 0;padding-left:20px;list-style:upper-alpha}
+.ans{background:#f0f6ee;border-left:3px solid #2d7a4f;padding:4px 8px;margin:4px 0 0 36px;font-size:13.5px;font-family:system-ui}
+.hide-ans .ans{display:none}
+.tabs{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.over{overflow-x:auto}
+</style></head>
+<body><main>
+<h1>ExamForge</h1>
+<p class="sub">Add your study material → get topics sorted → generate a professional exam paper.</p>
+
+<div class="card"><h2>1. Study resources</h2>
+<div class="drop" id="drop">Drop files here or <label style="color:var(--ac);cursor:pointer;text-decoration:underline">browse<input id="file" type="file" multiple accept=".txt,.md,.csv,.pdf,.tex,.json" hidden></label><br><small>TXT, MD, CSV, PDF (text-based). Past papers and notes both work.</small></div>
+<p class="msg" style="margin:10px 0 4px">…or paste text:</p>
+<textarea id="paste" placeholder="Paste notes, chapters, syllabus, past questions…"></textarea>
+<div class="row" style="margin-top:8px"><button id="addPaste">Add pasted text</button><span class="msg" id="stat" style="flex:2"></span></div>
+<div id="files" style="margin-top:8px"></div>
+<div class="row" style="margin-top:10px"><input id="subj" placeholder="Subject / course name (optional)"><button class="p" id="analyse">Analyse &amp; split into topics</button></div>
+<p class="msg" id="aMsg"></p></div>
+
+<div class="card" id="topicCard" hidden><h2>2. Topics found</h2><div id="topics"></div>
+<div class="row" style="margin-top:8px"><button id="all">Select all</button><button id="none">Clear</button></div></div>
+
+<div class="card" id="setCard" hidden><h2>3. Paper settings</h2>
+<div class="row">
+<label>Scope<select id="scope"><option value="topic">Selected topics only</option><option value="full">Full paper (all topics)</option></select></label>
+<label>Total marks<input id="marks" type="number" value="50" min="10" max="200"></label>
+<label>Duration (min)<input id="dur" type="number" value="90" min="15" max="360"></label>
+<label>Difficulty<select id="diff"><option>Easy</option><option selected>Medium</option><option>Hard</option><option>Mixed</option></select></label></div>
+<div class="row" style="margin-top:10px">
+<label>Sections<select id="secs"><option value="mcq,short,long">MCQ + Short + Long</option><option value="short,long">Short + Long</option><option value="mcq">MCQ only</option><option value="long">Long/Problem only</option></select></label>
+<label>Institution (header)<input id="inst" placeholder="e.g. Mock Examination 2026"></label></div>
+<div class="row" style="margin-top:10px"><label>Question source<select id="srcmode"><option value="mix">Mix: material's own + new from text</option><option value="material">Only questions already in the material</option><option value="text">All newly written from the text</option></select></label></div>
+<div class="row" style="margin-top:10px"><button class="p" id="gen">Generate exam paper</button></div>
+<p class="msg" id="gMsg"></p></div>
+
+<div id="out" hidden>
+<div class="tabs"><button id="tAns">Show answer key</button><button id="dl">Download (.html)</button><button id="regen">Regenerate</button></div>
+<div class="over"><div class="paper hide-ans" id="paper"></div></div></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let docs=[],topics=[],bank=[],sample=null,paperData=null;
+function save(){try{localStorage.setItem('ef',JSON.stringify({docs,subj:$('subj').value}))}catch(e){}}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+(async()=>{try{const s=JSON.parse(localStorage.getItem('ef')||'null');if(s){docs=s.docs||[];$('subj').value=s.subj||'';renderFiles()}}catch(e){}
+try{sample=await claude.use('sample')}catch(e){}
+if(!sample)$('aMsg').textContent='AI features need to be opened inside Claude (sign in to enable).'})();
+
+function renderFiles(){save();$('files').innerHTML=docs.map((d,i)=>`<span class="chip">${esc(d.name)} · ${Math.round(d.text.length/1000)}k chars <b data-i="${i}">×</b></span>`).join('');
+$('stat').textContent=docs.length?`${docs.length} resource(s), ${Math.round(docs.reduce((a,d)=>a+d.text.length,0)/1000)}k characters`:''}
+$('files').onclick=e=>{const i=e.target.dataset.i;if(i!=null){docs.splice(+i,1);renderFiles()}};
+async function readPdf(f){
+ const buf=await f.arrayBuffer();
+ pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+ const pdf=await pdfjsLib.getDocument({data:buf}).promise;let t='';
+ for(let p=1;p<=pdf.numPages;p++){const c=await (await pdf.getPage(p)).getTextContent();t+=c.items.map(i=>i.str).join(' ')+'\n'}
+ return t}
+async function addFiles(list){
+ for(const f of list){try{
+  const t=/\.pdf$/i.test(f.name)?await readPdf(f):await f.text();
+  if(t.trim().length<20)throw new Error('no readable text (scanned PDF?)');
+  docs.push({name:f.name,text:t})}catch(e){$('stat').innerHTML=`<span class="err">${esc(f.name)}: ${esc(e.message||'could not read')}. Try pasting the text instead.</span>`}}
+ renderFiles()}
+$('file').onchange=e=>addFiles([...e.target.files]);
+const dz=$('drop');dz.ondragover=e=>{e.preventDefault();dz.classList.add('on')};dz.ondragleave=()=>dz.classList.remove('on');
+dz.ondrop=e=>{e.preventDefault();dz.classList.remove('on');addFiles([...e.dataTransfer.files])};
+$('addPaste').onclick=()=>{const t=$('paste').value.trim();if(t.length<20)return;docs.push({name:'Pasted text '+(docs.length+1),text:t});$('paste').value='';renderFiles()};
+
+function corpus(max=70000){let per=Math.floor(max/Math.max(docs.length,1));return docs.map(d=>`### SOURCE: ${d.name}\n${d.text.slice(0,per)}`).join('\n\n')}
+async function ask(prompt){
+ if(!sample)throw new Error('Claude is not available in this view.');
+ try{return await sample.json(prompt,{modelTier:'default',cache:false})}
+ catch(e){if(e&&e.code==='not_granted')throw new Error('Permission to use Claude was declined.');if(e&&e.code==='rate_limited')throw new Error('Rate limited, wait a moment and retry.');throw new Error(e.message||'Request failed')}}
+
+$('analyse').onclick=async()=>{
+ if(!docs.length){$('aMsg').innerHTML='<span class="err">Add at least one resource first.</span>';return}
+ $('analyse').disabled=true;$('aMsg').textContent='Analysing resources and identifying topics…';
+ try{
+  const r=await ask(`You are an expert examiner. Analyse the study material below${$('subj').value?` for the subject "${$('subj').value}"`:''}. Split it into 4-12 distinct, exam-relevant topics. Return ONLY JSON: {"subject":string,"topics":[{"id":"t1","title":string,"summary":"one sentence","concepts":[up to 6 short key terms],"weight":integer percent of material, weights sum ~100}],"bank":[up to 40 questions, exercises or past-paper items that actually appear in the material, copied faithfully: {"topic":topic id,"q":string,"marks":int or null,"type":"mcq|short|long","answer":string or ""}]}. Do not invent topics not in the material.\n\n${corpus()}`);
+  topics=(r.topics||[]).map((t,i)=>({...t,id:t.id||'t'+(i+1)}));bank=r.bank||[];save();
+  if(!topics.length)throw new Error('No topics found. Try adding more text.');
+  if(r.subject&&!$('subj').value)$('subj').value=r.subject;
+  $('topics').innerHTML=topics.map(t=>`<label class="topic"><input type="checkbox" value="${esc(t.id)}" checked><span><b>${esc(t.title)}</b> <span class="msg">· ${esc(t.weight)}% · ${bank.filter(b=>b.topic===t.id).length} questions in material</span><small>${esc(t.summary)}</small><small>${(t.concepts||[]).map(esc).join(' · ')}</small></span></label>`).join('');
+  $('topicCard').hidden=false;$('setCard').hidden=false;$('aMsg').textContent=`Found ${topics.length} topics.`;
+  $('topicCard').scrollIntoView({behavior:'smooth'});
+ }catch(e){$('aMsg').innerHTML=`<span class="err">${esc(e.message)}</span>`}
+ $('analyse').disabled=false};
+$('all').onclick=()=>document.querySelectorAll('#topics input').forEach(c=>c.checked=true);
+$('none').onclick=()=>document.querySelectorAll('#topics input').forEach(c=>c.checked=false);
+
+async function generate(){
+ const full=$('scope').value==='full';
+ const sel=full?topics:topics.filter(t=>[...document.querySelectorAll('#topics input:checked')].some(c=>c.value===t.id));
+ if(!sel.length){$('gMsg').innerHTML='<span class="err">Select at least one topic.</span>';return}
+ const marks=+$('marks').value||50,secs=$('secs').value.split(',');
+ $('gen').disabled=true;$('gMsg').textContent='Setting the paper…';
+ try{
+  const r=await ask(`You are a senior university examiner. Write a professional exam paper using ONLY the study material below.
+Subject: ${$('subj').value||'General'}. Scope: ${full?'FULL syllabus, cover all topics in proportion to weight':'only these topics'}: ${sel.map(t=>t.title+' ('+(t.concepts||[]).join(', ')+')').join('; ')}.
+Total marks: ${marks}. Difficulty: ${$('diff').value}. Sections to include: ${secs.join(', ')} (mcq = 4-option multiple choice, 1 mark each; short = 2-5 marks; long = 6-15 marks, may be multi-part). Section marks must add up to exactly ${marks}. Vary question types and cognitive levels (recall, application, analysis). Question source mode: ${$('srcmode').value}. 'material' = pick and polish only questions from QUESTIONS FOUND IN MATERIAL (if too few, say so in a note and fill with text-based ones); 'text' = write all questions fresh from the facts, definitions, derivations and examples in the material; 'mix' = roughly half and half. Never repeat a question. Every question must be answerable from the material. Mark each question source as material or text, and give a level (Recall, Understand, Apply or Analyse).
+Return ONLY JSON: {"title":string,"instructions":[string],"sections":[{"name":"Section A – ...","note":string,"questions":[{"q":string,"marks":int,"options":[4 strings, only for mcq],"answer":"correct option letter or concise model answer / marking points","topic":string,"source":"material|text","level":string}]}]}.
+
+QUESTIONS FOUND IN MATERIAL:
+${JSON.stringify(bank.filter(b=>sel.some(t=>t.id===b.topic)).slice(0,60))}
+
+MATERIAL:
+${corpus(50000)}`);
+  paperData=r;renderPaper();$('out').hidden=false;$('gMsg').textContent='';$('out').scrollIntoView({behavior:'smooth'});
+ }catch(e){$('gMsg').innerHTML=`<span class="err">${esc(e.message)}</span>`}
+ $('gen').disabled=false}
+$('gen').onclick=generate;$('regen').onclick=generate;
+
+function renderPaper(){
+ const p=paperData,total=(p.sections||[]).reduce((a,s)=>a+(s.questions||[]).reduce((b,q)=>b+(+q.marks||0),0),0);
+ let n=0;
+ $('paper').innerHTML=`<h3>${esc($('inst').value||'Examination')}</h3><h3 style="font-size:16px;margin-top:4px">${esc(p.title||$('subj').value)}</h3>
+ <div class="meta"><span>Time: ${esc($('dur').value)} minutes</span><span>Maximum Marks: ${total}</span></div>
+ <ol class="ins" style="list-style:decimal;padding-left:20px">${(p.instructions||[]).map(i=>`<li>${esc(i)}</li>`).join('')}</ol>`+
+ (p.sections||[]).map(s=>{const sm=(s.questions||[]).reduce((b,q)=>b+(+q.marks||0),0);
+  return `<h4><span>${esc(s.name)}</span><span>[${sm} marks]</span></h4>${s.note?`<div class="ins">${esc(s.note)}</div>`:''}`+
+  (s.questions||[]).map(q=>{n++;return `<div class="q"><span class="n">Q${n}.</span><div style="flex:1">${esc(q.q)}${q.options?`<ol>${q.options.map(o=>`<li>${esc(String(o).replace(/^[A-D][).]\s*/,''))}</li>`).join('')}</ol>`:''}<div class="ans"><b>Answer:</b> ${esc(q.answer)}${q.topic?` <i>(${esc(q.topic)})</i>`:''}${q.source?` <i>[${q.source==='material'?'from material':'written from text'}${q.level?', '+esc(q.level):''}]</i>`:''}</div></div><span class="m">[${esc(q.marks)}]</span></div>`}).join('')}).join('')+
+ `<p style="text-align:center;margin-top:24px"><b>— End of Paper —</b></p>`}
+$('tAns').onclick=()=>{const h=$('paper').classList.toggle('hide-ans');$('tAns').textContent=h?'Show answer key':'Hide answer key'};
+$('dl').onclick=async()=>{
+ try{const d=await claude.use('downloads');if(!d)throw 0;
+  const hide=$('paper').classList.contains('hide-ans');
+  const html=`<!DOCTYPE html><meta charset="utf-8"><title>Exam Paper</title><style>body{font:15px/1.6 Georgia,serif;max-width:800px;margin:30px auto;padding:0 16px}h3{text-align:center;text-transform:uppercase;margin:0}.meta{display:flex;justify-content:space-between;border-top:2px solid #000;border-bottom:2px solid #000;padding:6px 0;margin:12px 0;font-weight:bold}h4{border-bottom:1px solid #000;display:flex;justify-content:space-between;margin-top:20px}.q{display:flex;gap:8px;margin:10px 0}.m{margin-left:auto;font-weight:bold}ol{list-style:upper-alpha}.ans{background:#eef6ec;padding:4px 8px;${hide?'display:none':''}}@media print{body{margin:0}}</style>${$('paper').innerHTML}`;
+  await d.save({filename:'exam-paper.html',data:html})
+ }catch(e){$('gMsg').textContent='Download unavailable here. Select the paper text and copy it instead.'}};
+</script></body></html>
